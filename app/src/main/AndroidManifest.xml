@@ -59,6 +59,15 @@
             android:showWhenLocked="true"
             android:taskAffinity="io.github.realtvop.pixelcardemulator.card_picker"
             android:turnScreenOn="true" />
+        <activity
+            android:name=".CardTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity="io.github.realtvop.pixelcardemulator.card_tap"
+            android:turnScreenOn="true" />
         <receiver
             android:name=".NfcFieldReceiver"
             android:exported="true"

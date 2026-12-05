@@ -71,6 +71,7 @@
     <string name="experimental_raw_message">The official UID emulation interface is unavailable on this device. The fallback writes NFC controller parameters directly. A saved snapshot will be restored when the card is deactivated or the app restarts, but this firmware has not been validated. Consent applies only to the current firmware build.</string>
     <string name="continue_action">Continue</string>
     <string name="more_options">More options</string>
+    <string name="show_tap_animation">Show tap animation</string>
     <string name="automatic_card_picker">Show card picker when read</string>
     <string name="raw_nci_mode">Raw NCI mode</string>
     <string name="brief_disconnect_on_card_switch">Disconnect NFC for 250 ms when switching</string>
@@ -131,4 +132,9 @@
     <string name="raw_foreground_activity_required">A foreground activity is required for raw NFC access.</string>
     <string name="raw_app_not_foreground">The app must be in the foreground for raw NFC access.</string>
     <string name="raw_polling_state_failed">NFC polling state change failed with status %1$d.</string>
+    <string name="choose_cover">Choose image</string>
+    <string name="remove_cover">Remove cover</string>
+    <string name="cover_importing">Importing image…</string>
+    <string name="cover_import_failed">Couldn’t import this image. Choose another image.</string>
+    <string name="open_card_app">Open app</string>
 </resources>

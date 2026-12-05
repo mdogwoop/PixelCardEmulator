@@ -74,7 +74,8 @@ private const val ScrimAlpha = 0.4f
 class MainActivity : ComponentActivity() {
     private val viewModel: CardsViewModel by viewModels()
     private val updates: UpdateViewModel by viewModels()
-    private var automaticPickerEnabled by mutableStateOf(false)
+    private var tapMode by mutableStateOf(NfcTapMode.Off)
+    private var overlayGranted by mutableStateOf(false)
     private val wirelessPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
@@ -87,7 +88,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        automaticPickerEnabled = Settings.canDrawOverlays(this)
         enableEdgeToEdge()
         setContent {
             PixelCardTheme {
@@ -161,8 +161,12 @@ class MainActivity : ComponentActivity() {
                         onLanguageSelected = viewModel::setLanguage,
                         showPermissionBanner = !viewModel.secureSettingsGranted && !viewModel.forceRaw,
                         onPermissionBannerClick = viewModel::showPermissionPrompt,
-                        automaticPickerEnabled = automaticPickerEnabled,
-                        onAutomaticPickerClick = ::openAutomaticPickerSettings,
+                        automaticPickerEnabled = tapMode == NfcTapMode.Picker,
+                        onAutomaticPickerClick = { toggleTapMode(NfcTapMode.Picker) },
+                        tapAnimationEnabled = tapMode == NfcTapMode.Animation,
+                        onTapAnimationClick = { toggleTapMode(NfcTapMode.Animation) },
+                        overlayGranted = overlayGranted,
+                        onOverlaySettingsClick = ::openOverlaySettings,
                         updateVersion = updates.availableVersion,
                         onSkipUpdate = updates::skip,
                     )
@@ -219,8 +223,12 @@ class MainActivity : ComponentActivity() {
                                 CardEditorScreen(
                                     card = card,
                                     onBack = { editorTarget = null },
-                                    onSave = { name, uid ->
-                                        if (card == null) viewModel.add(name, uid) else viewModel.update(card.id, name, uid)
+                                    onSave = { name, uid, cover ->
+                                        if (card == null) {
+                                            viewModel.add(name, uid, cover)
+                                        } else {
+                                            viewModel.update(card.id, name, uid, cover)
+                                        }
                                         editorTarget = null
                                     },
                                     onDelete = {
@@ -284,7 +292,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        automaticPickerEnabled = Settings.canDrawOverlays(this)
+        refreshTapSettings()
         viewModel.attachActivity(this)
         viewModel.refreshPermission()
         viewModel.refreshActiveCard()
@@ -295,17 +303,22 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    override fun onStart() {
-        super.onStart()
-        AppVisibility.activityStarted()
+    private fun refreshTapSettings() {
+        overlayGranted = Settings.canDrawOverlays(this)
+        tapMode = NfcTapMode.load(this, overlayGranted)
     }
 
-    override fun onStop() {
-        AppVisibility.activityStopped()
-        super.onStop()
+    private fun toggleTapMode(mode: NfcTapMode) {
+        refreshTapSettings()
+        if (!overlayGranted) {
+            openOverlaySettings()
+            return
+        }
+        tapMode = if (tapMode == mode) NfcTapMode.Off else mode
+        NfcTapMode.save(this, tapMode)
     }
 
-    private fun openAutomaticPickerSettings() {
+    private fun openOverlaySettings() {
         startActivity(
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

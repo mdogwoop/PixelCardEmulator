@@ -27,6 +27,7 @@ class CardStore(context: Context) {
                             id = item.getString("id"),
                             name = item.getString("name"),
                             uid = uid.toHex(),
+                            cover = item.optString("cover").takeIf { it.isNotEmpty() },
                         ),
                     )
                 }
@@ -41,6 +42,7 @@ class CardStore(context: Context) {
                     JSONObject()
                         .put("id", card.id)
                         .put("name", card.name)
+                        .put("cover", card.cover)
                         .put("uid", Base64.encodeToString(card.uid.hexToBytes(), Base64.NO_WRAP)),
                 )
             }

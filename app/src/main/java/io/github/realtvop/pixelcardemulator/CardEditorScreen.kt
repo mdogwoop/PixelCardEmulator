@@ -3,8 +3,12 @@ package io.github.realtvop.pixelcardemulator
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.NfcManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +92,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 private val UidSizes = listOf(4, 7, 10)
@@ -101,9 +109,28 @@ private val FormMaxWidth = 560.dp
 fun CardEditorScreen(
     card: SavedCard?,
     onBack: () -> Unit,
-    onSave: (name: String, uid: String) -> Unit,
+    onSave: (name: String, uid: String, cover: String?) -> Unit,
     onDelete: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cover by rememberSaveable { mutableStateOf(card?.cover) }
+    var importingCover by remember { mutableStateOf(false) }
+    var coverError by rememberSaveable { mutableStateOf(false) }
+    val pickCover = rememberLauncherForActivityResult(PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            importingCover = true
+            coverError = false
+            scope.launch {
+                try {
+                    val imported = withContext(Dispatchers.IO) { importCardCover(context, uri) }
+                    if (imported == null) coverError = true else cover = imported
+                } finally {
+                    importingCover = false
+                }
+            }
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val name = rememberTextFieldState(card?.name.orEmpty())
@@ -169,13 +196,13 @@ fun CardEditorScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Button(
-                    onClick = { uid?.let { onSave(name.text.toString().trim(), it) } },
+                    onClick = { uid?.let { onSave(name.text.toString().trim(), it, cover) } },
                     shapes = ButtonDefaults.shapesFor(height),
                     modifier = Modifier
                         .widthIn(max = FormMaxWidth)
                         .fillMaxWidth()
                         .heightIn(min = height),
-                    enabled = name.text.isNotBlank() && uid != null,
+                    enabled = name.text.isNotBlank() && uid != null && !importingCover,
                     contentPadding = ButtonDefaults.contentPaddingFor(height),
                 ) {
                     Text(
@@ -209,6 +236,34 @@ fun CardEditorScreen(
                     shape = TextFieldDefaults.roundedShape,
                     colors = TextFieldDefaults.tonalColors(),
                 )
+
+                Spacer(Modifier.height(24.dp))
+                CardArtwork(
+                    cover = cover,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = { pickCover.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                        enabled = !importingCover,
+                    ) {
+                        Text(stringResource(if (importingCover) R.string.cover_importing else R.string.choose_cover))
+                    }
+                    if (cover != null) {
+                        TextButton(
+                            onClick = {
+                                cover = null
+                                coverError = false
+                            },
+                            enabled = !importingCover,
+                        ) {
+                            Text(stringResource(R.string.remove_cover))
+                        }
+                    }
+                }
+                if (coverError) {
+                    Text(stringResource(R.string.cover_import_failed), color = MaterialTheme.colorScheme.error)
+                }
 
                 Spacer(Modifier.height(24.dp))
                 UidSizeChoice(
@@ -476,7 +531,7 @@ private fun TextFieldBuffer.spaceBytes() {
 @Composable
 private fun AddCardPreview() {
     PixelCardTheme {
-        CardEditorScreen(card = null, onBack = {}, onSave = { _, _ -> }, onDelete = {})
+        CardEditorScreen(card = null, onBack = {}, onSave = { _, _, _ -> }, onDelete = {})
     }
 }
 
@@ -484,6 +539,6 @@ private fun AddCardPreview() {
 @Composable
 private fun EditCardPreview() {
     PixelCardTheme {
-        CardEditorScreen(card = MockCards[1], onBack = {}, onSave = { _, _ -> }, onDelete = {})
+        CardEditorScreen(card = MockCards[1], onBack = {}, onSave = { _, _, _ -> }, onDelete = {})
     }
 }

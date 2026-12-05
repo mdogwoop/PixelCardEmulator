@@ -37,6 +37,7 @@ data class SavedCard(
     val name: String,
     val uid: String,
     val id: String = UUID.randomUUID().toString(),
+    val cover: String? = null,
 ) {
     init {
         require(uid.length / 2 in SupportedUidSizes && uid.length % 2 == 0) { "Unsupported UID length" }
@@ -194,18 +195,21 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
         getApplication<Application>().setAppLanguage(language)
     }
 
-    fun add(name: String, uid: String) {
-        cards = cards + SavedCard(name, uid)
-        store.saveCards(cards)
+    fun add(name: String, uid: String, cover: String?) {
+        val updated = cards + SavedCard(name, uid, cover = cover)
+        store.saveCards(updated)
+        cards = updated
     }
 
-    fun update(id: String, name: String, uid: String) {
-        val previous = cards.find { it.id == id }
-        cards = cards.map { if (it.id == id) it.copy(name = name, uid = uid) else it }
-        store.saveCards(cards)
+    fun update(id: String, name: String, uid: String, cover: String?) {
+        val previous = cards.find { it.id == id } ?: return
+        val edited = previous.copy(name = name, uid = uid, cover = cover)
+        val updated = cards.map { if (it.id == id) edited else it }
+        store.saveCards(updated)
+        cards = updated
         PixelCardTileService.requestTileUpdate(getApplication())
-        if (activeId == id && !emulatorUiState.busy) {
-            cards.find { it.id == id }?.let { runAction(PendingAction.Activate(it, previous)) }
+        if (activeId == id && previous.uid != uid && !emulatorUiState.busy) {
+            runAction(PendingAction.Activate(edited, previous))
         }
     }
 
@@ -375,7 +379,11 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
                     if (action.previousCard.id == action.card.id) {
                         mainHandler.post {
                             cards = cards.map { card ->
-                                if (card.id == action.previousCard.id) action.previousCard else card
+                                if (card.id == action.previousCard.id) {
+                                    action.previousCard.copy(cover = card.cover)
+                                } else {
+                                    card
+                                }
                             }
                             store.saveCards(cards)
                         }

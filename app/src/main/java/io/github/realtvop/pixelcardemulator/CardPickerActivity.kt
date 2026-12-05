@@ -118,16 +118,6 @@ class CardPickerActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        AppVisibility.activityStarted()
-    }
-
-    override fun onStop() {
-        AppVisibility.activityStopped()
-        super.onStop()
-    }
-
     override fun onResume() {
         super.onResume()
         refreshCards()

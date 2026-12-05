@@ -69,6 +69,7 @@
     <string name="experimental_raw_message">此设备上不提供官方 UID 模拟接口。备用方案会直接写入 NFC 控制器参数。卡片停用或应用重启时，将恢复已保存的快照，但此固件尚未经过验证。此次同意仅适用于当前固件版本。</string>
     <string name="continue_action">继续</string>
     <string name="more_options">更多选项</string>
+    <string name="show_tap_animation">显示刷卡动画</string>
     <string name="automatic_card_picker">读卡时弹出选卡</string>
     <string name="raw_nci_mode">原始 NCI 模式</string>
     <string name="brief_disconnect_on_card_switch">切卡时断开 NFC 250 ms</string>
@@ -127,4 +128,9 @@
     <string name="raw_foreground_activity_required">原始 NFC 访问需要前台界面。</string>
     <string name="raw_app_not_foreground">原始 NFC 访问需要应用位于前台。</string>
     <string name="raw_polling_state_failed">NFC 轮询状态切换失败，状态码 %1$d。</string>
+    <string name="choose_cover">选择图片</string>
+    <string name="remove_cover">移除封面</string>
+    <string name="cover_importing">正在导入图片…</string>
+    <string name="cover_import_failed">无法导入这张图片，请选择其他图片。</string>
+    <string name="open_card_app">打开应用</string>
 </resources>

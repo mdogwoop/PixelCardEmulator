@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -52,6 +54,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -106,6 +109,10 @@ fun CardListScreen(
     onPermissionBannerClick: () -> Unit = {},
     automaticPickerEnabled: Boolean = false,
     onAutomaticPickerClick: () -> Unit = {},
+    tapAnimationEnabled: Boolean = false,
+    onTapAnimationClick: () -> Unit = {},
+    overlayGranted: Boolean = false,
+    onOverlaySettingsClick: () -> Unit = {},
     updateVersion: String? = null,
     onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
@@ -146,25 +153,23 @@ fun CardListScreen(
                                     Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
                                 }
                                 DropdownMenu(expanded = appMenuOpen, onDismissRequest = { appMenuOpen = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.automatic_card_picker)) },
-                                        onClick = {
-                                            appMenuOpen = false
-                                            onAutomaticPickerClick()
-                                        },
-                                        trailingIcon = {
-                                            if (automaticPickerEnabled) {
-                                                Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = stringResource(R.string.enabled),
-                                                )
-                                            } else {
-                                                Text(
-                                                    stringResource(R.string.set_up),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                )
-                                            }
-                                        },
+                                    val openSetup = {
+                                        appMenuOpen = false
+                                        onOverlaySettingsClick()
+                                    }
+                                    TapModeMenuItem(
+                                        label = stringResource(R.string.show_tap_animation),
+                                        checked = tapAnimationEnabled,
+                                        overlayGranted = overlayGranted,
+                                        onToggle = onTapAnimationClick,
+                                        onSetUp = openSetup,
+                                    )
+                                    TapModeMenuItem(
+                                        label = stringResource(R.string.automatic_card_picker),
+                                        checked = automaticPickerEnabled,
+                                        overlayGranted = overlayGranted,
+                                        onToggle = onAutomaticPickerClick,
+                                        onSetUp = openSetup,
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.raw_nci_mode)) },
@@ -289,6 +294,38 @@ fun CardListScreen(
             },
             onDismiss = { languageDialogOpen = false },
         )
+    }
+}
+
+@Composable
+private fun TapModeMenuItem(
+    label: String,
+    checked: Boolean,
+    overlayGranted: Boolean,
+    onToggle: () -> Unit,
+    onSetUp: () -> Unit,
+) {
+    if (!overlayGranted) {
+        DropdownMenuItem(
+            text = { Text(label) },
+            onClick = onSetUp,
+            trailingIcon = {
+                Text(stringResource(R.string.set_up), style = MaterialTheme.typography.labelLarge)
+            },
+        )
+        return
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(checked, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.labelLarge)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -503,7 +540,13 @@ private fun CardRow(
                 }
                 // Tall enough that showing or hiding the "Default" line never changes the row height.
                 .heightIn(min = 88.dp),
-            leadingContent = { CardBadge(active) },
+            leadingContent = {
+                if (card.cover == null) {
+                    CardBadge(active)
+                } else {
+                    CardArtwork(card.cover, Modifier.width(64.dp), thumbnail = true)
+                }
+            },
             supportingContent = {
                 AnimatedVisibility(isDefault) { Text(stringResource(R.string.default_card)) }
             },
