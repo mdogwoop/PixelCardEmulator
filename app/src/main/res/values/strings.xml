@@ -138,6 +138,7 @@
     <string name="cover_import_failed">Couldn’t import this image. Choose another image.</string>
     <string name="open_card_app">Card list</string>
     <string name="wallet_experimental">System wallet (experimental)</string>
+    <string name="wallet_setup_countdown">Set up (%1$d s)</string>
     <string name="wallet_role_explanation">Most Card Emulator features work without making it your default wallet. On some newer devices, such as Pixel 8 and later, setting it as the default lets you switch cards using system shortcuts such as double-pressing the power button. This conflicts with tap-to-pay and shortcuts in other wallets such as Google Wallet. If your device does not support this or you rarely switch cards, we recommend keeping your existing default wallet.</string>
     <string name="wallet_cards_unavailable">Could not load cards.</string>
     <string name="wallet_hold_near_reader">Hold near reader</string>

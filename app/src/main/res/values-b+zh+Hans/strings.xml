@@ -134,6 +134,7 @@
     <string name="cover_import_failed">无法导入这张图片，请选择其他图片。</string>
     <string name="open_card_app">卡片列表</string>
     <string name="wallet_experimental">系统钱包（实验）</string>
+    <string name="wallet_setup_countdown">设置（%1$d 秒）</string>
     <string name="wallet_role_explanation">卡片模拟器的大多数功能无需设为默认钱包。在部分较新设备（如 8 代及以上的 Pixel 设备），设为默认后可通过双击电源键等系统快捷方式切卡，但这会与 Google Wallet 等其他钱包的刷卡功能和快捷方式冲突。若设备不支持或无需频繁切卡，建议不要把本应用设为默认钱包。</string>
     <string name="wallet_cards_unavailable">无法加载卡片。</string>
     <string name="wallet_hold_near_reader">靠近读取设备</string>

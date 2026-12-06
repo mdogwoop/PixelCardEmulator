@@ -189,15 +189,33 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (walletDialog) {
+                    var setupSecondsRemaining by rememberSaveable { mutableIntStateOf(5) }
+                    LaunchedEffect(Unit) {
+                        while (setupSecondsRemaining > 0) {
+                            delay(1_000)
+                            setupSecondsRemaining--
+                        }
+                    }
                     AlertDialog(
                         onDismissRequest = { walletDialog = false },
                         title = { Text(stringResource(R.string.wallet_experimental)) },
                         text = { Text(stringResource(R.string.wallet_role_explanation)) },
                         confirmButton = {
-                            TextButton(onClick = {
-                                walletDialog = false
-                                openWalletRoleSettings()
-                            }) { Text(stringResource(R.string.set_up)) }
+                            TextButton(
+                                enabled = setupSecondsRemaining == 0,
+                                onClick = {
+                                    walletDialog = false
+                                    openWalletRoleSettings()
+                                },
+                            ) {
+                                Text(
+                                    if (setupSecondsRemaining > 0) {
+                                        stringResource(R.string.wallet_setup_countdown, setupSecondsRemaining)
+                                    } else {
+                                        stringResource(R.string.set_up)
+                                    },
+                                )
+                            }
                         },
                         dismissButton = {
                             TextButton(onClick = { walletDialog = false }) { Text(stringResource(R.string.cancel)) }
