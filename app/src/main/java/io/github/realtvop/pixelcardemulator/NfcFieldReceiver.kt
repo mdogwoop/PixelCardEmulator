@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 
 internal const val ActionRfFieldOn = "com.android.nfc_extras.action.RF_FIELD_ON_DETECTED"
 internal const val ActionRfFieldOff = "com.android.nfc_extras.action.RF_FIELD_OFF_DETECTED"
@@ -23,13 +24,10 @@ internal enum class NfcTapMode {
 
     companion object {
         fun load(context: Context, overlayGranted: Boolean = Settings.canDrawOverlays(context)): NfcTapMode {
+            if (!overlayGranted) return Off
             val value = context.getSharedPreferences(PickerStatePreferences, Context.MODE_PRIVATE)
                 .getString(TapModeKey, null)
-            if (!overlayGranted) {
-                if (value != Off.name) save(context, Off)
-                return Off
-            }
-            return entries.firstOrNull { it.name == value } ?: Animation
+            return entries.firstOrNull { it.name == value } ?: Picker
         }
 
         fun save(context: Context, mode: NfcTapMode) {
@@ -39,13 +37,22 @@ internal enum class NfcTapMode {
     }
 }
 
+/** Foreground card management already provides selection. */
+internal object AppVisibility {
+    private var visibleActivities = 0
+    val hasVisibleActivity: Boolean get() = visibleActivities > 0
+
+    fun started() { visibleActivities++ }
+    fun stopped() { visibleActivities-- }
+}
+
 /** Shows feedback for an active card, or opens the restricted picker when needed. */
 class NfcFieldReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ActionRfFieldOn) return
 
         val mode = NfcTapMode.load(context)
-        if (mode == NfcTapMode.Off) return
+        if (mode == NfcTapMode.Off || (mode == NfcTapMode.Picker && AppVisibility.hasVisibleActivity)) return
 
         val store = CardStore(context)
         val cards = store.loadCards()
@@ -57,10 +64,10 @@ class NfcFieldReceiver : BroadcastReceiver() {
 
         val now = SystemClock.elapsedRealtime()
         val preferences = context.getSharedPreferences(PickerStatePreferences, Context.MODE_PRIVATE)
-        val lastLaunch = preferences.getLong(LastLaunchKey, -1L)
-        val lastSelection = preferences.getLong(LastSelectionKey, -1L)
-        if (lastLaunch >= 0 && now - lastLaunch in 0 until LaunchDebounceMillis) return
-        if (!showTap && lastSelection >= 0 && now - lastSelection in 0 until SelectionCooldownMillis) return
+        val lastLaunch = preferences.getLong(LastLaunchKey, Long.MIN_VALUE)
+        val lastSelection = preferences.getLong(LastSelectionKey, Long.MIN_VALUE)
+        if (lastLaunch <= now && lastLaunch > now - LaunchDebounceMillis) return
+        if (!showTap && lastSelection <= now && lastSelection > now - SelectionCooldownMillis) return
 
         val destination = if (showTap) CardTapActivity::class.java else CardPickerActivity::class.java
         runCatching {
@@ -76,7 +83,7 @@ class NfcFieldReceiver : BroadcastReceiver() {
             )
         }.onSuccess {
             preferences.edit().putLong(LastLaunchKey, now).apply()
-        }
+        }.onFailure { Log.w("NfcFieldReceiver", "Could not open NFC feedback", it) }
     }
 
     companion object {

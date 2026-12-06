@@ -78,6 +78,13 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
     private var tapMode by mutableStateOf(NfcTapMode.Off)
     private var overlayGranted by mutableStateOf(false)
+    private var pendingTapMode: NfcTapMode? = null
+    private val requestOverlay = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val mode = pendingTapMode
+        pendingTapMode = null
+        if (mode != null && Settings.canDrawOverlays(this)) NfcTapMode.save(this, mode)
+        refreshTapSettings()
+    }
     private val requestWalletRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) != true) {
             enableWalletComponents(false)
@@ -95,6 +102,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingTapMode = NfcTapMode.entries.firstOrNull {
+            it.name == savedInstanceState?.getString("pending_tap_mode")
+        }
         enableEdgeToEdge()
         setContent {
             PixelCardTheme {
@@ -174,7 +184,6 @@ class MainActivity : ComponentActivity() {
                         tapAnimationEnabled = tapMode == NfcTapMode.Animation,
                         onTapAnimationClick = { toggleTapMode(NfcTapMode.Animation) },
                         overlayGranted = overlayGranted,
-                        onOverlaySettingsClick = ::openOverlaySettings,
                         onWalletSetup = if (BuildConfig.DEBUG &&
                             packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) &&
                             getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_WALLET) == true
@@ -341,6 +350,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.started()
+    }
+
+    override fun onStop() {
+        AppVisibility.stopped()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         refreshTapSettings()
@@ -387,6 +406,7 @@ class MainActivity : ComponentActivity() {
     private fun toggleTapMode(mode: NfcTapMode) {
         refreshTapSettings()
         if (!overlayGranted) {
+            pendingTapMode = mode
             openOverlaySettings()
             return
         }
@@ -394,8 +414,13 @@ class MainActivity : ComponentActivity() {
         NfcTapMode.save(this, tapMode)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("pending_tap_mode", pendingTapMode?.name)
+    }
+
     private fun openOverlaySettings() {
-        startActivity(
+        requestOverlay.launch(
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName"),

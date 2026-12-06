@@ -112,7 +112,6 @@ fun CardListScreen(
     tapAnimationEnabled: Boolean = false,
     onTapAnimationClick: () -> Unit = {},
     overlayGranted: Boolean = false,
-    onOverlaySettingsClick: () -> Unit = {},
     onWalletSetup: (() -> Unit)? = null,
     updateVersion: String? = null,
     onSkipUpdate: () -> Unit = {},
@@ -154,23 +153,25 @@ fun CardListScreen(
                                     Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
                                 }
                                 DropdownMenu(expanded = appMenuOpen, onDismissRequest = { appMenuOpen = false }) {
-                                    val openSetup = {
-                                        appMenuOpen = false
-                                        onOverlaySettingsClick()
-                                    }
                                     TapModeMenuItem(
                                         label = stringResource(R.string.show_tap_animation),
                                         checked = tapAnimationEnabled,
                                         overlayGranted = overlayGranted,
                                         onToggle = onTapAnimationClick,
-                                        onSetUp = openSetup,
+                                        onSetUp = {
+                                            appMenuOpen = false
+                                            onTapAnimationClick()
+                                        },
                                     )
                                     TapModeMenuItem(
                                         label = stringResource(R.string.automatic_card_picker),
                                         checked = automaticPickerEnabled,
                                         overlayGranted = overlayGranted,
                                         onToggle = onAutomaticPickerClick,
-                                        onSetUp = openSetup,
+                                        onSetUp = {
+                                            appMenuOpen = false
+                                            onAutomaticPickerClick()
+                                        },
                                     )
                                     if (onWalletSetup != null) {
                                         DropdownMenuItem(
