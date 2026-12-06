@@ -27,7 +27,7 @@ class CardStore(private val context: Context) {
                             id = item.getString("id"),
                             name = item.getString("name"),
                             uid = uid.toHex(),
-                            cover = item.optString("cover").takeIf { it.isNotEmpty() },
+                            cover = item.optString("cover").takeIf(::isCoverFile),
                         ),
                     )
                 }

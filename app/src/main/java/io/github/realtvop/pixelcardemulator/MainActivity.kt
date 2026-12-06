@@ -299,9 +299,7 @@ class MainActivity : ComponentActivity() {
                                         if (card == null) {
                                             viewModel.add(name, uid, cover)
                                         } else {
-                                            val latest = viewModel.cards.find { it.id == card.id }
-                                            val savedCover = if (cover == card.cover) latest?.cover else cover
-                                            viewModel.update(card.id, name, uid, savedCover)
+                                            viewModel.update(card.id, name, uid, cover)
                                         }
                                         editorTarget = null
                                     },

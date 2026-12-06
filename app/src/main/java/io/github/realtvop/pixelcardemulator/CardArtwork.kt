@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.net.Uri
-import android.util.Base64
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -30,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -58,10 +56,6 @@ internal fun deleteCardCover(context: Context, name: String) {
 
 internal fun importCardCover(context: Context, uri: Uri): String? = readCover {
     saveCover(context, ImageDecoder.createSource(context.contentResolver, uri))
-}
-
-internal fun migrateCardCover(context: Context, cover: String): String? = readCover {
-    saveCover(context, legacySource(cover))
 }
 
 private fun saveCover(context: Context, source: ImageDecoder.Source): String {
@@ -112,17 +106,13 @@ private fun <T> readCover(block: () -> T): T? = try {
     null
 }
 
-private fun legacySource(cover: String): ImageDecoder.Source =
-    ImageDecoder.createSource(ByteBuffer.wrap(Base64.decode(cover, Base64.NO_WRAP)))
-
 /** Cached covers are shared across renderers and must never be recycled by callers. */
 internal fun loadCardCover(context: Context, cover: String?, targetWidth: Int = CoverMasterWidth): Bitmap? {
-    if (cover == null) return null
-    val stored = isCoverFile(cover)
+    if (cover == null || !isCoverFile(cover)) return null
     val key = cover to targetWidth
-    if (stored) coverCache.get(key)?.let { return it }
+    coverCache.get(key)?.let { return it }
     val bitmap = readCover {
-        val source = if (stored) ImageDecoder.createSource(File(coverDirectory(context), cover)) else legacySource(cover)
+        val source = ImageDecoder.createSource(File(coverDirectory(context), cover))
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val width = info.size.width.coerceAtMost(targetWidth)
@@ -130,7 +120,7 @@ internal fun loadCardCover(context: Context, cover: String?, targetWidth: Int = 
             decoder.setTargetSize(width, height)
         }
     }
-    if (stored && bitmap != null) coverCache.put(key, bitmap)
+    if (bitmap != null) coverCache.put(key, bitmap)
     return bitmap
 }
 
