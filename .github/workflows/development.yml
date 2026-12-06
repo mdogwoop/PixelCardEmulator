@@ -22,10 +22,24 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Build debug APK
+      - name: Build APKs and run unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          ./gradlew --no-daemon --stacktrace -PallowUnsignedRelease=true assembleDebug testDebugUnitTest assembleRelease
+
+      - name: Verify system wallet services are debug-only
+        run: |
+          debug=app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+          release=app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          test -s "$debug"
+          test -s "$release"
+          for service in PixelQuickAccessWalletService WalletRoleApduService; do
+            grep -Fq "$service" "$debug"
+            if grep -Fq "$service" "$release"; then
+              echo "::error::$service must only be registered in debug builds."
+              exit 1
+            fi
+          done
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
