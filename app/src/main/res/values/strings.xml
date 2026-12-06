@@ -143,4 +143,7 @@
     <string name="wallet_cards_unavailable">Could not load cards.</string>
     <string name="wallet_hold_near_reader">Hold near reader</string>
     <string name="wallet_activation_failed">Could not activate this card. Open the app to check NFC and permissions.</string>
+    <string name="wallet_activation_permission">Grant NFC setup permission in the app to activate cards from the system wallet.</string>
+    <string name="wallet_activation_raw_consent">Open the app to approve the experimental NFC mode.</string>
+    <string name="wallet_settings_unavailable">Wallet settings are unavailable on this device.</string>
 </resources>

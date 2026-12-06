@@ -2,6 +2,7 @@ package io.github.realtvop.pixelcardemulator
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -12,6 +13,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
@@ -85,7 +88,9 @@ class MainActivity : ComponentActivity() {
         if (mode != null && Settings.canDrawOverlays(this)) NfcTapMode.save(this, mode)
         refreshTapSettings()
     }
+    private var walletRoleRequestPending = false
     private val requestWalletRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        walletRoleRequestPending = false
         if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) != true) {
             enableWalletComponents(false)
         }
@@ -102,6 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        walletRoleRequestPending = savedInstanceState?.getBoolean("wallet_role_request_pending") == true
         pendingTapMode = NfcTapMode.entries.firstOrNull {
             it.name == savedInstanceState?.getString("pending_tap_mode")
         }
@@ -188,7 +194,13 @@ class MainActivity : ComponentActivity() {
                             packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) &&
                             getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_WALLET) == true
                         ) {
-                            { walletDialog = true }
+                            {
+                                if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) == true) {
+                                    openWalletRoleSettings()
+                                } else {
+                                    walletDialog = true
+                                }
+                            }
                         } else {
                             null
                         },
@@ -365,6 +377,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshTapSettings()
+        val roles = getSystemService(RoleManager::class.java)
+        if (BuildConfig.DEBUG && !walletRoleRequestPending &&
+            roles?.isRoleAvailable(RoleManager.ROLE_WALLET) == true &&
+            !roles.isRoleHeld(RoleManager.ROLE_WALLET) &&
+            packageManager.getComponentEnabledSetting(ComponentName(this, WalletRoleApduService::class.java)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        ) {
+            enableWalletComponents(false)
+        }
         viewModel.attachActivity(this)
         viewModel.refreshPermission()
         viewModel.refreshActiveCard()
@@ -378,11 +399,25 @@ class MainActivity : ComponentActivity() {
     private fun openWalletRoleSettings() {
         val roles = getSystemService(RoleManager::class.java) ?: return
         if (roles.isRoleHeld(RoleManager.ROLE_WALLET)) {
-            startActivity(Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS))
+            try {
+                startActivity(Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS))
+            } catch (error: ActivityNotFoundException) {
+                Log.w("MainActivity", "NFC payment settings unavailable", error)
+                Toast.makeText(this, R.string.wallet_settings_unavailable, Toast.LENGTH_SHORT).show()
+            }
             return
         }
-        enableWalletComponents(true)
-        requestWalletRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_WALLET))
+
+        try {
+            enableWalletComponents(true)
+            walletRoleRequestPending = true
+            requestWalletRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_WALLET))
+        } catch (error: ActivityNotFoundException) {
+            walletRoleRequestPending = false
+            enableWalletComponents(false)
+            Log.w("MainActivity", "Wallet role settings unavailable", error)
+            Toast.makeText(this, R.string.wallet_settings_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun enableWalletComponents(enabled: Boolean) {
@@ -419,6 +454,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("pending_tap_mode", pendingTapMode?.name)
+        outState.putBoolean("wallet_role_request_pending", walletRoleRequestPending)
     }
 
     private fun openOverlaySettings() {
