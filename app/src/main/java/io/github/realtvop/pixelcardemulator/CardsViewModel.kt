@@ -11,6 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -138,6 +142,29 @@ class CardsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        val legacyCovers = cards.mapNotNull { it.cover }.filterNot(::isCoverFile).toSet()
+        viewModelScope.launch {
+            val migrated = withContext(Dispatchers.IO) {
+                store.collectOldCoverDrafts()
+                legacyCovers.mapNotNull { cover ->
+                    migrateCardCover(application, cover)?.let { cover to it }
+                }.toMap()
+            }
+            if (migrated.isNotEmpty()) {
+                val current = store.loadCards()
+                val updated = current.map { card ->
+                    migrated[card.cover]?.let { card.copy(cover = it) } ?: card
+                }
+                try {
+                    if (updated != current) {
+                        store.saveCards(updated)
+                        cards = updated
+                    }
+                } finally {
+                    migrated.values.forEach(store::deleteUnusedCover)
+                }
+            }
+        }
         store.registerListener(preferenceListener)
         val hasPendingEmulation = emulator.hasPendingRestore
         if (hasPendingEmulation) {

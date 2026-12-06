@@ -114,7 +114,16 @@ fun CardEditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var cover by rememberSaveable { mutableStateOf(card?.cover) }
+    val coverStore = remember(context) { CardStore(context.applicationContext) }
+    val activity = remember(context) { context.findActivity() }
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    var coverEdited by rememberSaveable { mutableStateOf(false) }
+    val cover = if (coverEdited) draft else card?.cover
+    DisposableEffect(coverStore, activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) draft?.let(coverStore::deleteUnusedCover)
+        }
+    }
     var importingCover by remember { mutableStateOf(false) }
     var coverError by rememberSaveable { mutableStateOf(false) }
     val pickCover = rememberLauncherForActivityResult(PickVisualMedia()) { uri: Uri? ->
@@ -122,10 +131,18 @@ fun CardEditorScreen(
             importingCover = true
             coverError = false
             scope.launch {
+                var imported: String? = null
                 try {
-                    val imported = withContext(Dispatchers.IO) { importCardCover(context, uri) }
-                    if (imported == null) coverError = true else cover = imported
+                    withContext(Dispatchers.IO) { imported = importCardCover(context, uri) }
+                    if (imported == null) {
+                        coverError = true
+                    } else {
+                        draft?.let(coverStore::deleteUnusedCover)
+                        draft = imported
+                        coverEdited = true
+                    }
                 } finally {
+                    if (imported != draft) imported?.let(coverStore::deleteUnusedCover)
                     importingCover = false
                 }
             }
@@ -252,7 +269,9 @@ fun CardEditorScreen(
                     if (cover != null) {
                         TextButton(
                             onClick = {
-                                cover = null
+                                draft?.let(coverStore::deleteUnusedCover)
+                                draft = null
+                                coverEdited = true
                                 coverError = false
                             },
                             enabled = !importingCover,

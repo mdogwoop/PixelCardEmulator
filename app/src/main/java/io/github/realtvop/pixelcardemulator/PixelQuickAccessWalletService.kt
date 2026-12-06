@@ -141,7 +141,7 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFF223840.toInt())
-        val cover = loadCardCover(card.cover)
+        val cover = loadCardCover(this, card.cover)
         if (cover != null) {
             val scale = min(width.toFloat() / cover.width, height.toFloat() / cover.height)
             val left = (width - cover.width * scale) / 2

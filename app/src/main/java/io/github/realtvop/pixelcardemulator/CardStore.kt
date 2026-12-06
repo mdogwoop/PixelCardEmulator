@@ -12,7 +12,7 @@ private const val DefaultCardKey = "default_card"
 private const val ActiveCardKey = "active_card"
 
 /** Synchronous persistence for the small card catalog. */
-class CardStore(context: Context) {
+class CardStore(private val context: Context) {
     private val preferences = context.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE)
 
     fun loadCards(): List<SavedCard> = runCatching {
@@ -36,6 +36,7 @@ class CardStore(context: Context) {
     }.getOrDefault(emptyList())
 
     fun saveCards(cards: List<SavedCard>) {
+        val previousCovers = loadCards().mapNotNull { it.cover }.toSet()
         val array = JSONArray().apply {
             cards.forEach { card ->
                 put(
@@ -49,6 +50,20 @@ class CardStore(context: Context) {
         }
         check(preferences.edit().putString(CardsKey, array.toString()).commit()) {
             "Could not save cards"
+        }
+        val retained = cards.mapNotNull { it.cover }.toSet()
+        (previousCovers - retained).forEach { deleteCardCover(context, it) }
+    }
+
+    internal fun deleteUnusedCover(name: String) {
+        if (loadCards().none { it.cover == name }) deleteCardCover(context, name)
+    }
+
+    internal fun collectOldCoverDrafts() {
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1_000L
+        val retained = loadCards().mapNotNull { it.cover }.toSet()
+        coverDirectory(context).listFiles()?.forEach { file ->
+            if (file.name !in retained && file.lastModified() < cutoff) deleteCardCover(context, file.name)
         }
     }
 
