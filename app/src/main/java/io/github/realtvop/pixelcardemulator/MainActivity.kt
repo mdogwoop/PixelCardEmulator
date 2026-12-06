@@ -1,8 +1,10 @@
 package io.github.realtvop.pixelcardemulator
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -76,6 +78,11 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
     private var tapMode by mutableStateOf(NfcTapMode.Off)
     private var overlayGranted by mutableStateOf(false)
+    private val requestWalletRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) != true) {
+            enableWalletComponents(false)
+        }
+    }
     private val wirelessPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
@@ -93,6 +100,7 @@ class MainActivity : ComponentActivity() {
             PixelCardTheme {
                 // Two screens only, so one value stands in for a navigation library: null shows the
                 // list, anything else opens the editor on the card with that id, or on a new card.
+                var walletDialog by rememberSaveable { mutableStateOf(false) }
                 var editorTarget by rememberSaveable { mutableStateOf<String?>(null) }
                 // A back swipe moves the editor by hand, over the list. Progress runs from 0 at rest to 1 at the
                 // full swipe. Dismiss runs from 0 to 1 once a swipe is committed and carries the editor off the edge.
@@ -167,8 +175,33 @@ class MainActivity : ComponentActivity() {
                         onTapAnimationClick = { toggleTapMode(NfcTapMode.Animation) },
                         overlayGranted = overlayGranted,
                         onOverlaySettingsClick = ::openOverlaySettings,
+                        onWalletSetup = if (BuildConfig.DEBUG &&
+                            packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) &&
+                            getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_WALLET) == true
+                        ) {
+                            { walletDialog = true }
+                        } else {
+                            null
+                        },
                         updateVersion = updates.availableVersion,
                         onSkipUpdate = updates::skip,
+                    )
+                }
+
+                if (walletDialog) {
+                    AlertDialog(
+                        onDismissRequest = { walletDialog = false },
+                        title = { Text(stringResource(R.string.wallet_experimental)) },
+                        text = { Text(stringResource(R.string.wallet_role_explanation)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                walletDialog = false
+                                openWalletRoleSettings()
+                            }) { Text(stringResource(R.string.set_up)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { walletDialog = false }) { Text(stringResource(R.string.cancel)) }
+                        },
                     )
                 }
 
@@ -301,6 +334,31 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         viewModel.detachActivity(this)
         super.onPause()
+    }
+
+    private fun openWalletRoleSettings() {
+        val roles = getSystemService(RoleManager::class.java) ?: return
+        if (roles.isRoleHeld(RoleManager.ROLE_WALLET)) {
+            startActivity(Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS))
+            return
+        }
+        enableWalletComponents(true)
+        requestWalletRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_WALLET))
+    }
+
+    private fun enableWalletComponents(enabled: Boolean) {
+        val state = if (enabled) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        }
+        packageManager.setComponentEnabledSettings(
+            listOf(PixelQuickAccessWalletService::class.java, WalletRoleApduService::class.java).map { service ->
+                PackageManager.ComponentEnabledSetting(
+                    ComponentName(this, service), state, PackageManager.DONT_KILL_APP,
+                )
+            },
+        )
     }
 
     private fun refreshTapSettings() {

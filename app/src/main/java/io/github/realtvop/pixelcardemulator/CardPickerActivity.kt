@@ -144,7 +144,8 @@ class CardPickerActivity : ComponentActivity() {
     /** The picker can be reused without being recreated, so do not keep a stale catalog snapshot. */
     private fun refreshCards() {
         val latestCards = store.loadCards()
-        cards = latestCards
+        val walletCardId = intent.getStringExtra(WalletCardIdExtra)
+        cards = if (walletCardId == null) latestCards else latestCards.sortedBy { it.id != walletCardId }
         defaultId = store.loadDefaultCardId().takeIf { id -> latestCards.any { it.id == id } }
         activeId = store.loadActiveCardId().takeIf { id -> latestCards.any { it.id == id } }
     }

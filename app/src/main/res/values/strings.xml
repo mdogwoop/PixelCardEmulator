@@ -137,4 +137,7 @@
     <string name="cover_importing">Importing image…</string>
     <string name="cover_import_failed">Couldn’t import this image. Choose another image.</string>
     <string name="open_card_app">Card list</string>
+    <string name="wallet_experimental">System wallet (experimental)</string>
+    <string name="wallet_role_explanation">Android requires this app to become your default wallet. Contactless payments from your current wallet may stop until you switch back in system settings. Tap a card in the system wallet to open the card picker.</string>
+    <string name="wallet_cards_unavailable">Could not load cards.</string>
 </resources>

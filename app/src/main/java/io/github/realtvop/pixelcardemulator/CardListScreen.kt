@@ -113,6 +113,7 @@ fun CardListScreen(
     onTapAnimationClick: () -> Unit = {},
     overlayGranted: Boolean = false,
     onOverlaySettingsClick: () -> Unit = {},
+    onWalletSetup: (() -> Unit)? = null,
     updateVersion: String? = null,
     onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
@@ -171,6 +172,15 @@ fun CardListScreen(
                                         onToggle = onAutomaticPickerClick,
                                         onSetUp = openSetup,
                                     )
+                                    if (onWalletSetup != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.wallet_experimental)) },
+                                            onClick = {
+                                                appMenuOpen = false
+                                                onWalletSetup()
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.raw_nci_mode)) },
                                         onClick = {

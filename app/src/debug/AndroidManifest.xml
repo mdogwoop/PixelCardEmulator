@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name=".PixelQuickAccessWalletService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_payment_card"
+            android:label="@string/app_name"
+            android:logo="@drawable/ic_payment_card"
+            android:permission="android.permission.BIND_QUICK_ACCESS_WALLET_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.quickaccesswallet.QuickAccessWalletService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.quickaccesswallet" android:resource="@xml/quick_access_wallet" />
+            <meta-data android:name="android.quickaccesswallet.tile" android:resource="@drawable/ic_payment_card" />
+        </service>
+        <service
+            android:name=".WalletRoleApduService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/wallet_role_aid" />
+        </service>
+    </application>
+</manifest>

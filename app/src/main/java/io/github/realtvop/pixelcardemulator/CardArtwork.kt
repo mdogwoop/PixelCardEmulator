@@ -72,6 +72,14 @@ private fun decodeCover(source: ImageDecoder.Source, maxEdge: Int): Bitmap =
         )
     }
 
+internal fun loadCardCover(cover: String?, maxEdge: Int = CoverMaxEdge): Bitmap? {
+    if (cover == null || cover.length > CoverMaxBytes * 4 / 3) return null
+    return readCover {
+        val source = ImageDecoder.createSource(ByteBuffer.wrap(Base64.decode(cover, Base64.NO_WRAP)))
+        decodeCover(source, maxEdge)
+    }
+}
+
 @Composable
 internal fun CardArtwork(
     cover: String?,
@@ -80,13 +88,8 @@ internal fun CardArtwork(
 ) {
     val bitmap by produceState<Bitmap?>(null, cover, thumbnail) {
         value = null
-        if (cover != null && cover.length <= CoverMaxBytes * 4 / 3) {
-            value = withContext(Dispatchers.IO) {
-                readCover {
-                    val source = ImageDecoder.createSource(ByteBuffer.wrap(Base64.decode(cover, Base64.NO_WRAP)))
-                    decodeCover(source, if (thumbnail) 192 else CoverMaxEdge)
-                }
-            }
+        value = withContext(Dispatchers.IO) {
+            loadCardCover(cover, if (thumbnail) 192 else CoverMaxEdge)
         }
     }
 

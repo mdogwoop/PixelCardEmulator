@@ -1,0 +1,4 @@
+<quickaccesswallet-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shortcutShortLabel="@string/open_card_app"
+    android:shortcutLongLabel="@string/open_card_app"
+    android:targetActivity="io.github.realtvop.pixelcardemulator.MainActivity" />
