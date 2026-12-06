@@ -146,4 +146,5 @@
     <string name="wallet_activation_permission">Grant NFC setup permission in the app to activate cards from the system wallet.</string>
     <string name="wallet_activation_raw_consent">Open the app to approve the experimental NFC mode.</string>
     <string name="wallet_settings_unavailable">Wallet settings are unavailable on this device.</string>
+    <string name="wallet_configured">Set up complete</string>
 </resources>

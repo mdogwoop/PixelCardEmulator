@@ -113,6 +113,7 @@ fun CardListScreen(
     onTapAnimationClick: () -> Unit = {},
     overlayGranted: Boolean = false,
     onWalletSetup: (() -> Unit)? = null,
+    walletConfigured: Boolean = false,
     updateVersion: String? = null,
     onSkipUpdate: () -> Unit = {},
     managementEnabled: Boolean = true,
@@ -176,6 +177,12 @@ fun CardListScreen(
                                     if (onWalletSetup != null) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.wallet_experimental)) },
+                                            enabled = !walletConfigured,
+                                            trailingIcon = if (walletConfigured) {
+                                                { Text(stringResource(R.string.wallet_configured)) }
+                                            } else {
+                                                null
+                                            },
                                             onClick = {
                                                 appMenuOpen = false
                                                 onWalletSetup()

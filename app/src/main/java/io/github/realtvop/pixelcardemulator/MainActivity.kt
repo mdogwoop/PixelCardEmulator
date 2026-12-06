@@ -88,12 +88,12 @@ class MainActivity : ComponentActivity() {
         if (mode != null && Settings.canDrawOverlays(this)) NfcTapMode.save(this, mode)
         refreshTapSettings()
     }
+    private var walletConfigured by mutableStateOf(false)
     private var walletRoleRequestPending = false
     private val requestWalletRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         walletRoleRequestPending = false
-        if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) != true) {
-            enableWalletComponents(false)
-        }
+        walletConfigured = getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) == true
+        if (!walletConfigured) enableWalletComponents(false)
     }
     private val wirelessPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -194,22 +194,17 @@ class MainActivity : ComponentActivity() {
                             packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) &&
                             getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_WALLET) == true
                         ) {
-                            {
-                                if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) == true) {
-                                    openWalletRoleSettings()
-                                } else {
-                                    walletDialog = true
-                                }
-                            }
+                            { walletDialog = true }
                         } else {
                             null
                         },
+                        walletConfigured = walletConfigured,
                         updateVersion = updates.availableVersion,
                         onSkipUpdate = updates::skip,
                     )
                 }
 
-                if (walletDialog) {
+                if (walletDialog && !walletConfigured) {
                     var setupSecondsRemaining by rememberSaveable { mutableIntStateOf(5) }
                     LaunchedEffect(Unit) {
                         while (setupSecondsRemaining > 0) {
@@ -376,9 +371,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshTapSettings()
         val roles = getSystemService(RoleManager::class.java)
+        walletConfigured = BuildConfig.DEBUG && roles?.isRoleHeld(RoleManager.ROLE_WALLET) == true
         if (BuildConfig.DEBUG && !walletRoleRequestPending &&
             roles?.isRoleAvailable(RoleManager.ROLE_WALLET) == true &&
-            !roles.isRoleHeld(RoleManager.ROLE_WALLET) &&
+            !walletConfigured &&
             packageManager.getComponentEnabledSetting(ComponentName(this, WalletRoleApduService::class.java)) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         ) {
@@ -396,15 +392,8 @@ class MainActivity : ComponentActivity() {
 
     private fun openWalletRoleSettings() {
         val roles = getSystemService(RoleManager::class.java) ?: return
-        if (roles.isRoleHeld(RoleManager.ROLE_WALLET)) {
-            try {
-                startActivity(Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS))
-            } catch (error: ActivityNotFoundException) {
-                Log.w("MainActivity", "NFC payment settings unavailable", error)
-                Toast.makeText(this, R.string.wallet_settings_unavailable, Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
+        walletConfigured = roles.isRoleHeld(RoleManager.ROLE_WALLET)
+        if (walletConfigured) return
 
         try {
             enableWalletComponents(true)

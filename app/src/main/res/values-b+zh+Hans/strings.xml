@@ -142,4 +142,5 @@
     <string name="wallet_activation_permission">请先在应用内完成 NFC 授权，再从系统钱包激活卡片。</string>
     <string name="wallet_activation_raw_consent">请打开应用，确认使用实验性 NFC 模式。</string>
     <string name="wallet_settings_unavailable">此设备无法打开钱包设置。</string>
+    <string name="wallet_configured">已设置</string>
 </resources>
