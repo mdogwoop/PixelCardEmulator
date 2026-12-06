@@ -136,5 +136,5 @@
     <string name="remove_cover">Remove cover</string>
     <string name="cover_importing">Importing image…</string>
     <string name="cover_import_failed">Couldn’t import this image. Choose another image.</string>
-    <string name="open_card_app">Open app</string>
+    <string name="open_card_app">Card list</string>
 </resources>

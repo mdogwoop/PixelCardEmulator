@@ -132,5 +132,5 @@
     <string name="remove_cover">移除封面</string>
     <string name="cover_importing">正在导入图片…</string>
     <string name="cover_import_failed">无法导入这张图片，请选择其他图片。</string>
-    <string name="open_card_app">打开应用</string>
+    <string name="open_card_app">卡片列表</string>
 </resources>
