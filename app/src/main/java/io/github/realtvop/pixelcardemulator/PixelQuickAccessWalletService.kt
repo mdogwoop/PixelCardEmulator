@@ -100,7 +100,14 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
             val label = TextUtils.ellipsize(card.name, paint, width * 0.84f, TextUtils.TruncateAt.END)
             canvas.drawText(label.toString(), width * 0.08f, height * 0.58f, paint)
         }
-        return Icon.createWithBitmap(bitmap)
+        // System UI rejects wallet cards backed by software bitmaps.
+        val hardwareBitmap = bitmap.copy(Bitmap.Config.HARDWARE, false)
+        bitmap.recycle()
+        return if (hardwareBitmap != null) {
+            Icon.createWithBitmap(hardwareBitmap)
+        } else {
+            Icon.createWithResource(this, R.drawable.ic_payment_card)
+        }
     }
 }
 
