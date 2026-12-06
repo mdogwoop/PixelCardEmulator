@@ -158,23 +158,7 @@ class CardPickerActivity : ComponentActivity() {
             return NfcEmulationException(getString(R.string.uid_emulation_unsupported))
         }
 
-        return try {
-            emulator.activate(selected.uid.hexToBytes())
-            store.saveActiveCardId(selected.id)
-            null
-        } catch (activationError: Throwable) {
-            val rollbackError = runCatching {
-                if (previous != null) {
-                    emulator.activate(previous.uid.hexToBytes())
-                    store.saveActiveCardId(previous.id)
-                } else {
-                    emulator.deactivate()
-                    store.saveActiveCardId(null)
-                }
-            }.exceptionOrNull()
-            rollbackError?.let(activationError::addSuppressed)
-            activationError
-        }
+        return runCatching { emulator.activateSavedCard(store, selected, previous) }.exceptionOrNull()
     }
 
     private fun deactivateCard(): Throwable? {

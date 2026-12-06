@@ -1,7 +1,11 @@
 package io.github.realtvop.pixelcardemulator
 
+import android.Manifest
+import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -10,6 +14,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.quickaccesswallet.GetWalletCardsCallback
 import android.service.quickaccesswallet.GetWalletCardsError
 import android.service.quickaccesswallet.GetWalletCardsRequest
@@ -19,13 +25,18 @@ import android.service.quickaccesswallet.SelectWalletCardRequest
 import android.service.quickaccesswallet.WalletCard
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.Log
+import android.widget.Toast
 import java.util.concurrent.Executors
-import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 internal const val WalletCardIdExtra = "wallet_card_id"
 
 class PixelQuickAccessWalletService : QuickAccessWalletService() {
     private val store by lazy { CardStore(this) }
+    private val emulator by lazy { NfcEmulationCoordinator(this) }
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var highlightedId: String? = null
 
@@ -39,8 +50,14 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
     }
 
     override fun onWalletCardSelected(request: SelectWalletCardRequest) {
-        // System UI calls this when first opened and while scrolling. Activate only in the picker.
-        highlightedId = request.cardId
+        val selectedId = request.cardId
+        if (getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false ||
+            highlightedId == selectedId
+        ) return
+        highlightedId = selectedId
+        executor.execute {
+            if (highlightedId == selectedId) activateWalletCard(selectedId)
+        }
     }
 
     override fun onWalletDismissed() {
@@ -48,8 +65,36 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
     }
 
     override fun onDestroy() {
-        executor.shutdownNow()
+        highlightedId = null
+        executor.shutdown()
         super.onDestroy()
+    }
+
+    private fun activateWalletCard(id: String) {
+        if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_WALLET) != true ||
+            getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false
+        ) return
+
+        val saved = store.loadCards()
+        val selected = saved.find { it.id == id } ?: return
+        val activeId = store.loadActiveCardId()
+        if (activeId == id) return
+
+        val result = runCatching {
+            check(checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED)
+            check(emulator.isSupported && !emulator.requiresExperimentalRawConsent)
+            emulator.activateSavedCard(store, selected, saved.find { it.id == activeId })
+        }
+        result.onSuccess {
+            PixelCardTileService.requestTileUpdate(this)
+        }.onFailure { error ->
+            Log.w("PixelQuickAccessWallet", "Wallet card activation failed", error)
+            mainHandler.post {
+                if (highlightedId == id) {
+                    Toast.makeText(this, R.string.wallet_activation_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -59,16 +104,24 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
         val preferredId = listOfNotNull(highlightedId, activeId, store.loadDefaultCardId())
             .firstOrNull { id -> saved.any { it.id == id } }
         val limit = request.maxCards.coerceIn(0, 10)
-        val cards = saved.sortedBy { it.id != preferredId }.take(limit).map { card ->
+        val visible = saved.take(limit).toMutableList()
+        if (visible.isNotEmpty() && preferredId != null && visible.none { it.id == preferredId }) {
+            visible[visible.lastIndex] = saved.first { it.id == preferredId }
+        }
+        val cards = visible.map { card ->
             // Untyped cards work with AOSP's legacy carousel without declaring payment capability.
             WalletCard.Builder(
                 card.id,
                 walletImage(card, request.cardWidthPx, request.cardHeightPx),
                 card.name,
                 pickerIntent(card.id),
-            ).setCardLabel(card.name).build()
+            )
+                .setCardIcon(Icon.createWithResource(this, R.drawable.ic_contactless))
+                .setCardLabel(getString(R.string.wallet_hold_near_reader))
+                .build()
         }
-        return GetWalletCardsResponse(cards, 0)
+        val selectedIndex = visible.indexOfFirst { it.id == preferredId }.coerceAtLeast(0)
+        return GetWalletCardsResponse(cards, selectedIndex)
     }
 
     private fun pickerIntent(id: String): PendingIntent {
@@ -80,14 +133,17 @@ class PixelQuickAccessWalletService : QuickAccessWalletService() {
     }
 
     private fun walletImage(card: SavedCard, requestedWidth: Int, requestedHeight: Int): Icon {
-        val width = requestedWidth.coerceIn(1, 640)
-        val height = requestedHeight.coerceIn(1, 480)
+        val safeWidth = requestedWidth.coerceAtLeast(1)
+        val safeHeight = requestedHeight.coerceAtLeast(1)
+        val sizeScale = min(640f / safeWidth, 480f / safeHeight).coerceAtMost(1f)
+        val width = (safeWidth * sizeScale).roundToInt().coerceAtLeast(1)
+        val height = (safeHeight * sizeScale).roundToInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFF223840.toInt())
         val cover = loadCardCover(card.cover)
         if (cover != null) {
-            val scale = max(width.toFloat() / cover.width, height.toFloat() / cover.height)
+            val scale = min(width.toFloat() / cover.width, height.toFloat() / cover.height)
             val left = (width - cover.width * scale) / 2
             val top = (height - cover.height * scale) / 2
             val bounds = RectF(left, top, width - left, height - top)

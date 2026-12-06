@@ -233,3 +233,26 @@ internal fun findMethod(owner: Class<*>, name: String, vararg parameters: Class<
         owner.getDeclaredMethod(name, *parameters).apply { isAccessible = true }
     }
 }
+
+/** Publish the active card only after the backend has switched, and restore it on failure. */
+internal fun NfcEmulationCoordinator.activateSavedCard(
+    store: CardStore,
+    selected: SavedCard,
+    previous: SavedCard?,
+) {
+    try {
+        activate(selected.uid.hexToBytes())
+        store.saveActiveCardId(selected.id)
+    } catch (error: Throwable) {
+        runCatching {
+            if (previous != null) {
+                activate(previous.uid.hexToBytes())
+                store.saveActiveCardId(previous.id)
+            } else {
+                deactivate()
+                store.saveActiveCardId(null)
+            }
+        }.exceptionOrNull()?.let(error::addSuppressed)
+        throw error
+    }
+}

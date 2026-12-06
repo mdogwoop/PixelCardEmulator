@@ -134,6 +134,8 @@
     <string name="cover_import_failed">无法导入这张图片，请选择其他图片。</string>
     <string name="open_card_app">卡片列表</string>
     <string name="wallet_experimental">系统钱包（实验）</string>
-    <string name="wallet_role_explanation">Android 要求将本应用设为默认钱包。切回原钱包之前，原钱包的非接触式付款可能暂停。在系统钱包中点按卡片，可打开选卡页。</string>
+    <string name="wallet_role_explanation">Android 要求将本应用设为默认钱包。切回原钱包之前，原钱包的非接触式付款可能暂停。解锁后，系统钱包会激活当前选中的卡片。点按卡片可打开应用的选卡页。</string>
     <string name="wallet_cards_unavailable">无法加载卡片。</string>
+    <string name="wallet_hold_near_reader">靠近读取设备</string>
+    <string name="wallet_activation_failed">无法激活卡片，请打开应用检查 NFC 和权限。</string>
 </resources>
